@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuntoseuranta</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Kuntoseuranta</h1>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="workout">Treeni</button>
+      <button class="tab" data-tab="diet">Ruokavalio</button>
+      <button class="tab" data-tab="weight">Paino</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- TREENI -->
+    <section id="workout" class="tab-panel active">
+      <div class="card">
+        <h2>Viikko-ohjelma</h2>
+        <div class="day-selector" id="dayTabs"></div>
+        <div id="programEditor"></div>
+        <button class="btn secondary" id="addExerciseBtn">+ Lisää liike</button>
+      </div>
+
+      <div class="card">
+        <h2>Kirjaa treeni</h2>
+        <div class="form-row">
+          <label>Päivä
+            <select id="logDay"></select>
+          </label>
+          <label>Päivämäärä
+            <input type="date" id="logDate">
+          </label>
+        </div>
+        <div id="logExercises"></div>
+        <button class="btn" id="saveWorkoutLogBtn">Tallenna treeni</button>
+      </div>
+
+      <div class="card">
+        <h2>Treenihistoria</h2>
+        <div id="workoutHistory" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- RUOKAVALIO -->
+    <section id="diet" class="tab-panel">
+      <div class="card">
+        <h2>Makrotavoitteet</h2>
+        <div class="form-row">
+          <label>Kalorit (kcal)<input type="number" id="targetKcal" min="0"></label>
+          <label>Proteiini (g)<input type="number" id="targetProtein" min="0"></label>
+          <label>Hiilihydraatit (g)<input type="number" id="targetCarbs" min="0"></label>
+          <label>Rasva (g)<input type="number" id="targetFat" min="0"></label>
+        </div>
+        <button class="btn secondary" id="saveTargetsBtn">Tallenna tavoitteet</button>
+      </div>
+
+      <div class="card">
+        <h2>Viikon ateriasuunnitelma</h2>
+        <div class="day-selector" id="mealDayTabs"></div>
+        <div id="mealPlanEditor"></div>
+      </div>
+
+      <div class="card">
+        <h2>Ruokapäiväkirja</h2>
+        <label>Päivämäärä
+          <input type="date" id="diaryDate">
+        </label>
+        <div class="form-row food-add-row">
+          <input type="text" id="foodName" placeholder="Ruoka">
+          <input type="number" id="foodKcal" placeholder="kcal" min="0">
+          <input type="number" id="foodProtein" placeholder="proteiini g" min="0">
+          <input type="number" id="foodCarbs" placeholder="hiilih. g" min="0">
+          <input type="number" id="foodFat" placeholder="rasva g" min="0">
+          <button class="btn" id="addFoodBtn">Lisää</button>
+        </div>
+        <div id="foodDiaryList" class="history-list"></div>
+        <div id="macroProgress" class="macro-progress"></div>
+      </div>
+    </section>
+
+    <!-- PAINO -->
+    <section id="weight" class="tab-panel">
+      <div class="card">
+        <h2>Lisää painomerkintä</h2>
+        <div class="form-row">
+          <label>Päivämäärä<input type="date" id="weightDate"></label>
+          <label>Paino (kg)<input type="number" id="weightValue" step="0.1" min="0"></label>
+          <label>Huomio<input type="text" id="weightNote" placeholder="valinnainen"></label>
+          <button class="btn" id="addWeightBtn">Lisää</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Kehitys</h2>
+        <canvas id="weightChart" width="600" height="240"></canvas>
+        <div id="weightStats" class="weight-stats"></div>
+      </div>
+
+      <div class="card">
+        <h2>Merkinnät</h2>
+        <div id="weightHistory" class="history-list"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
