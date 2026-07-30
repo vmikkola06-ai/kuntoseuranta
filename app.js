@@ -1,3 +1,13 @@
+// ---------- Supabase-yhteys ----------
+// Project URL ja anon-avain ovat turvallisia pitää selaimen koodissa:
+// oikeuksien rajaus tehdään tietokannassa Row Level Securityllä (ks. supabase/schema.sql),
+// ei tässä tiedostossa.
+
+const SUPABASE_URL = 'https://nhwdxheacxkboaznptuu.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5od2R4aGVhY3hrYm9hem5wdHV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU0MDQ2MTUsImV4cCI6MjEwMDk4MDYxNX0.-Cj5n9LUYLbBT294VkodzVH6-P-aWubU8QLDQG0FRH4';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
 // ---------- Yleiset apufunktiot ----------
 
 const DAYS = [
@@ -17,25 +27,20 @@ const MEAL_SLOTS = [
   { key: 'valipala', label: 'Välipala' },
 ];
 
-function uid() {
-  return (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)) + Date.now().toString(36);
-}
+const DEFAULT_PROGRAM = [
+  { day: 'ma', name: 'Penkkipunnerrus', sets: 4, reps: 8, position: 0 },
+  { day: 'ma', name: 'Pystypunnerrus', sets: 3, reps: 10, position: 1 },
+  { day: 'ma', name: 'Dippi', sets: 3, reps: 10, position: 2 },
+  { day: 'ke', name: 'Leuanveto', sets: 4, reps: 8, position: 0 },
+  { day: 'ke', name: 'Soutu taljassa', sets: 3, reps: 10, position: 1 },
+  { day: 'ke', name: 'Hauiskääntö', sets: 3, reps: 12, position: 2 },
+  { day: 'pe', name: 'Kyykky', sets: 4, reps: 6, position: 0 },
+  { day: 'pe', name: 'Maastaveto', sets: 3, reps: 6, position: 1 },
+  { day: 'pe', name: 'Pohjenousu', sets: 3, reps: 15, position: 2 },
+];
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
-}
-
-function load(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function save(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
 }
 
 function formatDate(iso) {
@@ -47,33 +52,13 @@ function dayLabel(key) {
   return DAYS.find(d => d.key === key)?.label || key;
 }
 
-// ---------- Oletusdata ----------
-
-function defaultProgram() {
-  return {
-    ma: [
-      { id: uid(), name: 'Penkkipunnerrus', sets: 4, reps: 8 },
-      { id: uid(), name: 'Pystypunnerrus', sets: 3, reps: 10 },
-      { id: uid(), name: 'Dippi', sets: 3, reps: 10 },
-    ],
-    ti: [],
-    ke: [
-      { id: uid(), name: 'Leuanveto', sets: 4, reps: 8 },
-      { id: uid(), name: 'Soutu taljassa', sets: 3, reps: 10 },
-      { id: uid(), name: 'Hauiskääntö', sets: 3, reps: 12 },
-    ],
-    to: [],
-    pe: [
-      { id: uid(), name: 'Kyykky', sets: 4, reps: 6 },
-      { id: uid(), name: 'Maastaveto', sets: 3, reps: 6 },
-      { id: uid(), name: 'Pohjenousu', sets: 3, reps: 15 },
-    ],
-    la: [],
-    su: [],
-  };
+function emptyProgramByDay() {
+  const obj = {};
+  DAYS.forEach(d => { obj[d.key] = []; });
+  return obj;
 }
 
-function defaultMealPlan() {
+function emptyMealPlan() {
   const plan = {};
   DAYS.forEach(d => {
     plan[d.key] = { aamiainen: '', lounas: '', paivallinen: '', valipala: '' };
@@ -81,19 +66,71 @@ function defaultMealPlan() {
   return plan;
 }
 
-// ---------- Tila ----------
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+const escapeAttr = escapeHtml;
 
+function showAuthMessage(text, type) {
+  const el = document.getElementById('authMessage');
+  el.textContent = text;
+  el.className = 'auth-message' + (type ? ` ${type}` : '');
+}
+
+// ---------- Tila (muistissa, ladataan Supabasesta kirjautumisen jälkeen) ----------
+
+let currentUser = null;
 const state = {
-  program: load('kt_program', defaultProgram()),
-  workoutLog: load('kt_workoutLog', []),
-  dietTargets: load('kt_dietTargets', { kcal: 2200, protein: 150, carbs: 220, fat: 70 }),
-  mealPlan: load('kt_mealPlan', defaultMealPlan()),
-  foodLog: load('kt_foodLog', []),
-  weightLog: load('kt_weightLog', []),
+  program: emptyProgramByDay(),
+  workoutLog: [],
+  dietTargets: { kcal: 2200, protein: 150, carbs: 220, fat: 70 },
+  mealPlan: emptyMealPlan(),
+  foodLog: [],
+  weightLog: [],
 };
 
 let selectedProgramDay = 'ma';
 let selectedMealDay = 'ma';
+
+// ---------- Autentikointi ----------
+
+document.getElementById('signUpBtn').addEventListener('click', async () => {
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if (!email || !password) return showAuthMessage('Täytä sähköposti ja salasana.', 'error');
+  const { error } = await sb.auth.signUp({ email, password });
+  if (error) return showAuthMessage(error.message, 'error');
+  showAuthMessage('Tili luotu! Tarkista sähköpostisi ja vahvista tili, kirjaudu sitten sisään.', 'success');
+});
+
+document.getElementById('signInBtn').addEventListener('click', async () => {
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if (!email || !password) return showAuthMessage('Täytä sähköposti ja salasana.', 'error');
+  showAuthMessage('Kirjaudutaan...', '');
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return showAuthMessage(error.message, 'error');
+  showAuthMessage('', '');
+});
+
+document.getElementById('signOutBtn').addEventListener('click', async () => {
+  await sb.auth.signOut();
+});
+
+sb.auth.onAuthStateChange((_event, session) => {
+  currentUser = session?.user ?? null;
+  if (currentUser) {
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('appScreen').style.display = 'block';
+    document.getElementById('currentUserEmail').textContent = currentUser.email;
+    loadEverything();
+  } else {
+    document.getElementById('appScreen').style.display = 'none';
+    document.getElementById('authScreen').style.display = 'flex';
+  }
+});
 
 // ---------- Välilehdet (ylätaso) ----------
 
@@ -107,6 +144,18 @@ document.getElementById('tabs').addEventListener('click', (e) => {
 });
 
 // ---------- TREENI ----------
+
+async function loadProgram() {
+  const { data, error } = await sb.from('program_exercises').select('*').order('position', { ascending: true });
+  if (error) { console.error(error); return; }
+  if (data.length === 0) {
+    await sb.from('program_exercises').insert(DEFAULT_PROGRAM);
+    return loadProgram();
+  }
+  const byDay = emptyProgramByDay();
+  data.forEach(ex => byDay[ex.day]?.push(ex));
+  state.program = byDay;
+}
 
 function renderDayTabs() {
   const el = document.getElementById('dayTabs');
@@ -140,22 +189,25 @@ function renderProgramEditor() {
       <input type="number" value="${ex.reps}" min="1" data-field="reps" title="Toistot">
       <button class="btn danger" data-action="remove">Poista</button>
     `;
-    row.querySelector('[data-field="name"]').addEventListener('input', (e) => {
+    row.querySelector('[data-field="name"]').addEventListener('change', async (e) => {
+      await sb.from('program_exercises').update({ name: e.target.value }).eq('id', ex.id);
       ex.name = e.target.value;
-      save('kt_program', state.program);
       refreshLogDaySelect();
+      renderLogExercises();
     });
-    row.querySelector('[data-field="sets"]').addEventListener('input', (e) => {
-      ex.sets = Number(e.target.value) || 1;
-      save('kt_program', state.program);
+    row.querySelector('[data-field="sets"]').addEventListener('change', async (e) => {
+      const sets = Number(e.target.value) || 1;
+      await sb.from('program_exercises').update({ sets }).eq('id', ex.id);
+      ex.sets = sets;
     });
-    row.querySelector('[data-field="reps"]').addEventListener('input', (e) => {
-      ex.reps = Number(e.target.value) || 1;
-      save('kt_program', state.program);
+    row.querySelector('[data-field="reps"]').addEventListener('change', async (e) => {
+      const reps = Number(e.target.value) || 1;
+      await sb.from('program_exercises').update({ reps }).eq('id', ex.id);
+      ex.reps = reps;
     });
-    row.querySelector('[data-action="remove"]').addEventListener('click', () => {
+    row.querySelector('[data-action="remove"]').addEventListener('click', async () => {
+      await sb.from('program_exercises').delete().eq('id', ex.id);
       state.program[selectedProgramDay] = exercises.filter(x => x.id !== ex.id);
-      save('kt_program', state.program);
       renderProgramEditor();
       renderLogExercises();
     });
@@ -163,10 +215,15 @@ function renderProgramEditor() {
   });
 }
 
-document.getElementById('addExerciseBtn').addEventListener('click', () => {
+document.getElementById('addExerciseBtn').addEventListener('click', async () => {
+  const exercises = state.program[selectedProgramDay] || [];
+  const position = exercises.length;
+  const { data, error } = await sb.from('program_exercises')
+    .insert({ day: selectedProgramDay, name: 'Uusi liike', sets: 3, reps: 10, position })
+    .select().single();
+  if (error) { console.error(error); return; }
   if (!state.program[selectedProgramDay]) state.program[selectedProgramDay] = [];
-  state.program[selectedProgramDay].push({ id: uid(), name: 'Uusi liike', sets: 3, reps: 10 });
-  save('kt_program', state.program);
+  state.program[selectedProgramDay].push(data);
   renderProgramEditor();
 });
 
@@ -189,7 +246,6 @@ function renderLogExercises() {
   exercises.forEach(ex => {
     const row = document.createElement('div');
     row.className = 'log-exercise';
-    row.dataset.exerciseId = ex.id;
     row.dataset.exerciseName = ex.name;
     row.innerHTML = `
       <div class="name">${escapeHtml(ex.name)} <span class="target">(tavoite ${ex.sets} x ${ex.reps})</span></div>
@@ -205,7 +261,7 @@ function renderLogExercises() {
 
 document.getElementById('logDay').addEventListener('change', renderLogExercises);
 
-document.getElementById('saveWorkoutLogBtn').addEventListener('click', () => {
+document.getElementById('saveWorkoutLogBtn').addEventListener('click', async () => {
   const day = document.getElementById('logDay').value;
   const date = document.getElementById('logDate').value || todayISO();
   const rows = document.querySelectorAll('#logExercises .log-exercise');
@@ -222,35 +278,48 @@ document.getElementById('saveWorkoutLogBtn').addEventListener('click', () => {
     });
   });
   if (entries.length === 0) return;
-  state.workoutLog.unshift({ id: uid(), date, day, entries });
-  save('kt_workoutLog', state.workoutLog);
+
+  const { data: log, error } = await sb.from('workout_logs').insert({ log_date: date, day }).select().single();
+  if (error) { console.error(error); return; }
+  const entryRows = entries.map(e => ({ workout_log_id: log.id, name: e.name, weight: e.weight, reps: e.reps, sets: e.sets }));
+  await sb.from('workout_log_entries').insert(entryRows);
+
+  await loadWorkoutLog();
   renderWorkoutHistory();
 });
+
+async function loadWorkoutLog() {
+  const { data, error } = await sb
+    .from('workout_logs')
+    .select('*, workout_log_entries(*)')
+    .order('log_date', { ascending: false });
+  if (error) { console.error(error); return; }
+  state.workoutLog = data;
+}
 
 function renderWorkoutHistory() {
   const el = document.getElementById('workoutHistory');
   el.innerHTML = '';
-  const sorted = [...state.workoutLog].sort((a, b) => b.date.localeCompare(a.date));
-  if (sorted.length === 0) {
+  if (state.workoutLog.length === 0) {
     el.innerHTML = '<div class="empty-state">Ei vielä kirjattuja treenejä.</div>';
     return;
   }
-  sorted.forEach(entry => {
+  state.workoutLog.forEach(entry => {
     const item = document.createElement('div');
     item.className = 'history-item';
-    const list = entry.entries.map(ex =>
+    const list = entry.workout_log_entries.map(ex =>
       `<li>${escapeHtml(ex.name)}: ${ex.sets ?? '-'} x ${ex.reps ?? '-'}${ex.weight ? ` @ ${ex.weight} kg` : ''}</li>`
     ).join('');
     item.innerHTML = `
       <div class="row">
-        <strong>${formatDate(entry.date)} — ${dayLabel(entry.day)}</strong>
+        <strong>${formatDate(entry.log_date)} — ${dayLabel(entry.day)}</strong>
         <button class="btn danger" data-action="remove">Poista</button>
       </div>
       <ul>${list}</ul>
     `;
-    item.querySelector('[data-action="remove"]').addEventListener('click', () => {
+    item.querySelector('[data-action="remove"]').addEventListener('click', async () => {
+      await sb.from('workout_logs').delete().eq('id', entry.id);
       state.workoutLog = state.workoutLog.filter(e => e.id !== entry.id);
-      save('kt_workoutLog', state.workoutLog);
       renderWorkoutHistory();
     });
     el.appendChild(item);
@@ -259,6 +328,15 @@ function renderWorkoutHistory() {
 
 // ---------- RUOKAVALIO ----------
 
+async function loadDietTargets() {
+  let { data } = await sb.from('diet_targets').select('*').maybeSingle();
+  if (!data) {
+    const { data: inserted } = await sb.from('diet_targets').insert({}).select().single();
+    data = inserted;
+  }
+  state.dietTargets = data;
+}
+
 function renderTargets() {
   document.getElementById('targetKcal').value = state.dietTargets.kcal;
   document.getElementById('targetProtein').value = state.dietTargets.protein;
@@ -266,16 +344,27 @@ function renderTargets() {
   document.getElementById('targetFat').value = state.dietTargets.fat;
 }
 
-document.getElementById('saveTargetsBtn').addEventListener('click', () => {
-  state.dietTargets = {
+document.getElementById('saveTargetsBtn').addEventListener('click', async () => {
+  const targets = {
     kcal: Number(document.getElementById('targetKcal').value) || 0,
     protein: Number(document.getElementById('targetProtein').value) || 0,
     carbs: Number(document.getElementById('targetCarbs').value) || 0,
     fat: Number(document.getElementById('targetFat').value) || 0,
   };
-  save('kt_dietTargets', state.dietTargets);
+  await sb.from('diet_targets').update(targets).eq('user_id', currentUser.id);
+  state.dietTargets = targets;
   renderMacroProgress();
 });
+
+async function loadMealPlan() {
+  const { data, error } = await sb.from('meal_plan').select('*');
+  if (error) { console.error(error); return; }
+  const plan = emptyMealPlan();
+  data.forEach(row => {
+    if (plan[row.day]) plan[row.day][row.slot] = row.text;
+  });
+  state.mealPlan = plan;
+}
 
 function renderMealDayTabs() {
   const el = document.getElementById('mealDayTabs');
@@ -302,44 +391,56 @@ function renderMealPlanEditor() {
     wrap.style.display = 'block';
     wrap.style.marginBottom = '8px';
     wrap.innerHTML = `${slot.label}<input type="text" data-slot="${slot.key}" value="${escapeAttr(plan[slot.key] || '')}" placeholder="Esim. Kaurapuuro ja rahka" style="width:100%;margin-top:4px;">`;
-    wrap.querySelector('input').addEventListener('input', (e) => {
-      state.mealPlan[selectedMealDay][slot.key] = e.target.value;
-      save('kt_mealPlan', state.mealPlan);
+    wrap.querySelector('input').addEventListener('change', async (e) => {
+      const text = e.target.value;
+      state.mealPlan[selectedMealDay][slot.key] = text;
+      await sb.from('meal_plan').upsert(
+        { day: selectedMealDay, slot: slot.key, text },
+        { onConflict: 'user_id,day,slot' }
+      );
     });
     el.appendChild(wrap);
   });
 }
 
-document.getElementById('addFoodBtn').addEventListener('click', () => {
+document.getElementById('addFoodBtn').addEventListener('click', async () => {
   const name = document.getElementById('foodName').value.trim();
   if (!name) return;
   const date = document.getElementById('diaryDate').value || todayISO();
   const entry = {
-    id: uid(),
-    date,
+    log_date: date,
     name,
     kcal: Number(document.getElementById('foodKcal').value) || 0,
     protein: Number(document.getElementById('foodProtein').value) || 0,
     carbs: Number(document.getElementById('foodCarbs').value) || 0,
     fat: Number(document.getElementById('foodFat').value) || 0,
   };
-  state.foodLog.push(entry);
-  save('kt_foodLog', state.foodLog);
+  const { error } = await sb.from('food_log').insert(entry);
+  if (error) { console.error(error); return; }
   ['foodName', 'foodKcal', 'foodProtein', 'foodCarbs', 'foodFat'].forEach(id => document.getElementById(id).value = '');
+  await loadFoodDiary();
   renderFoodDiary();
 });
 
-document.getElementById('diaryDate').addEventListener('change', renderFoodDiary);
+document.getElementById('diaryDate').addEventListener('change', async () => {
+  await loadFoodDiary();
+  renderFoodDiary();
+});
+
+async function loadFoodDiary() {
+  const date = document.getElementById('diaryDate').value || todayISO();
+  const { data, error } = await sb.from('food_log').select('*').eq('log_date', date).order('created_at', { ascending: true });
+  if (error) { console.error(error); return; }
+  state.foodLog = data;
+}
 
 function renderFoodDiary() {
-  const date = document.getElementById('diaryDate').value || todayISO();
   const el = document.getElementById('foodDiaryList');
-  const entries = state.foodLog.filter(f => f.date === date);
   el.innerHTML = '';
-  if (entries.length === 0) {
+  if (state.foodLog.length === 0) {
     el.innerHTML = '<div class="empty-state">Ei kirjattuja aterioita tälle päivälle.</div>';
   }
-  entries.forEach(f => {
+  state.foodLog.forEach(f => {
     const item = document.createElement('div');
     item.className = 'history-item';
     item.innerHTML = `
@@ -349,10 +450,11 @@ function renderFoodDiary() {
       </div>
       <div class="meta">${f.kcal} kcal · P ${f.protein} g · H ${f.carbs} g · R ${f.fat} g</div>
     `;
-    item.querySelector('[data-action="remove"]').addEventListener('click', () => {
+    item.querySelector('[data-action="remove"]').addEventListener('click', async () => {
+      await sb.from('food_log').delete().eq('id', f.id);
       state.foodLog = state.foodLog.filter(e => e.id !== f.id);
-      save('kt_foodLog', state.foodLog);
       renderFoodDiary();
+      renderMacroProgress();
     });
     el.appendChild(item);
   });
@@ -360,9 +462,7 @@ function renderFoodDiary() {
 }
 
 function renderMacroProgress() {
-  const date = document.getElementById('diaryDate').value || todayISO();
-  const entries = state.foodLog.filter(f => f.date === date);
-  const totals = entries.reduce((acc, f) => {
+  const totals = state.foodLog.reduce((acc, f) => {
     acc.kcal += f.kcal; acc.protein += f.protein; acc.carbs += f.carbs; acc.fat += f.fat;
     return acc;
   }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
@@ -389,21 +489,28 @@ function renderMacroProgress() {
 
 // ---------- PAINO ----------
 
-document.getElementById('addWeightBtn').addEventListener('click', () => {
+document.getElementById('addWeightBtn').addEventListener('click', async () => {
   const date = document.getElementById('weightDate').value || todayISO();
   const value = Number(document.getElementById('weightValue').value);
   if (!value) return;
   const note = document.getElementById('weightNote').value.trim();
-  state.weightLog.push({ id: uid(), date, weight: value, note });
-  save('kt_weightLog', state.weightLog);
+  const { error } = await sb.from('weight_log').insert({ log_date: date, weight: value, note: note || null });
+  if (error) { console.error(error); return; }
   document.getElementById('weightValue').value = '';
   document.getElementById('weightNote').value = '';
+  await loadWeightLog();
   renderWeightSection();
 });
 
+async function loadWeightLog() {
+  const { data, error } = await sb.from('weight_log').select('*').order('log_date', { ascending: true });
+  if (error) { console.error(error); return; }
+  state.weightLog = data;
+}
+
 function renderWeightHistory() {
   const el = document.getElementById('weightHistory');
-  const sorted = [...state.weightLog].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = [...state.weightLog].sort((a, b) => b.log_date.localeCompare(a.log_date));
   el.innerHTML = '';
   if (sorted.length === 0) {
     el.innerHTML = '<div class="empty-state">Ei vielä painomerkintöjä.</div>';
@@ -414,13 +521,13 @@ function renderWeightHistory() {
     item.className = 'history-item';
     item.innerHTML = `
       <div class="row">
-        <span><strong>${w.weight} kg</strong> — ${formatDate(w.date)}${w.note ? ` · ${escapeHtml(w.note)}` : ''}</span>
+        <span><strong>${w.weight} kg</strong> — ${formatDate(w.log_date)}${w.note ? ` · ${escapeHtml(w.note)}` : ''}</span>
         <button class="btn danger" data-action="remove">Poista</button>
       </div>
     `;
-    item.querySelector('[data-action="remove"]').addEventListener('click', () => {
+    item.querySelector('[data-action="remove"]').addEventListener('click', async () => {
+      await sb.from('weight_log').delete().eq('id', w.id);
       state.weightLog = state.weightLog.filter(e => e.id !== w.id);
-      save('kt_weightLog', state.weightLog);
       renderWeightSection();
     });
     el.appendChild(item);
@@ -429,7 +536,7 @@ function renderWeightHistory() {
 
 function renderWeightStats() {
   const el = document.getElementById('weightStats');
-  const sorted = [...state.weightLog].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = state.weightLog;
   if (sorted.length === 0) {
     el.innerHTML = '';
     return;
@@ -451,7 +558,7 @@ function renderWeightChart() {
   const w = canvas.width, h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  const sorted = [...state.weightLog].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = state.weightLog;
   if (sorted.length < 2) {
     ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--text-muted') || '#999';
     ctx.font = '13px sans-serif';
@@ -496,37 +603,29 @@ function renderWeightSection() {
   renderWeightChart();
 }
 
-// ---------- Turvallinen HTML-escape ----------
+// ---------- Alustus kirjautumisen jälkeen ----------
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
-
-function escapeAttr(str) {
-  return escapeHtml(str);
-}
-
-// ---------- Alustus ----------
-
-function init() {
+async function loadEverything() {
   document.getElementById('logDate').value = todayISO();
   document.getElementById('diaryDate').value = todayISO();
   document.getElementById('weightDate').value = todayISO();
 
+  await loadProgram();
   renderDayTabs();
   renderProgramEditor();
   refreshLogDaySelect();
   renderLogExercises();
+  await loadWorkoutLog();
   renderWorkoutHistory();
 
+  await loadDietTargets();
   renderTargets();
+  await loadMealPlan();
   renderMealDayTabs();
   renderMealPlanEditor();
+  await loadFoodDiary();
   renderFoodDiary();
 
+  await loadWeightLog();
   renderWeightSection();
 }
-
-init();
