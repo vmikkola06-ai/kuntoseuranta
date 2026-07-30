@@ -11,7 +11,7 @@
 
   <!-- KIRJAUTUMINEN -->
   <section id="authScreen" class="auth-screen">
-    <div class="card auth-card">
+    <div class="card auth-card" id="loginCard">
       <h1>Kuntoseuranta</h1>
       <p class="text-muted">Kirjaudu sisään nähdäksesi omat tietosi.</p>
       <label>Sähköposti<input type="email" id="authEmail" autocomplete="email"></label>
@@ -20,7 +20,18 @@
         <button class="btn" id="signInBtn">Kirjaudu sisään</button>
         <button class="btn secondary" id="signUpBtn">Luo tili</button>
       </div>
+      <button type="button" class="link-btn" id="forgotPasswordBtn">Unohditko salasanan?</button>
       <div id="authMessage" class="auth-message"></div>
+    </div>
+
+    <div class="card auth-card" id="resetPasswordCard" style="display:none;">
+      <h1>Aseta uusi salasana</h1>
+      <p class="text-muted">Tulit tänne sähköpostissa olleesta linkistä. Anna uusi salasana alle.</p>
+      <label>Uusi salasana<input type="password" id="newPassword" autocomplete="new-password"></label>
+      <div class="auth-actions">
+        <button class="btn" id="updatePasswordBtn">Aseta uusi salasana</button>
+      </div>
+      <div id="resetMessage" class="auth-message"></div>
     </div>
   </section>
 

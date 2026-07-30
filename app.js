@@ -119,16 +119,72 @@ document.getElementById('signOutBtn').addEventListener('click', async () => {
   await sb.auth.signOut();
 });
 
-sb.auth.onAuthStateChange((_event, session) => {
-  currentUser = session?.user ?? null;
-  if (currentUser) {
-    document.getElementById('authScreen').style.display = 'none';
-    document.getElementById('appScreen').style.display = 'block';
-    document.getElementById('currentUserEmail').textContent = currentUser.email;
+document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
+  const email = document.getElementById('authEmail').value.trim();
+  if (!email) return showAuthMessage('Kirjoita ensin sähköpostisi yllä olevaan kenttään.', 'error');
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.href.split('#')[0],
+  });
+  if (error) return showAuthMessage(error.message, 'error');
+  showAuthMessage('Tarkista sähköpostisi ja klikkaa palautuslinkkiä.', 'success');
+});
+
+document.getElementById('updatePasswordBtn').addEventListener('click', async () => {
+  const password = document.getElementById('newPassword').value;
+  const msgEl = document.getElementById('resetMessage');
+  if (!password || password.length < 6) {
+    msgEl.textContent = 'Salasanan pitää olla vähintään 6 merkkiä.';
+    msgEl.className = 'auth-message error';
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) {
+    msgEl.textContent = error.message;
+    msgEl.className = 'auth-message error';
+    return;
+  }
+  msgEl.textContent = '';
+  showApp(currentUser);
+});
+
+let loadedForUserId = null;
+
+function showApp(user) {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  document.getElementById('currentUserEmail').textContent = user.email;
+  // Supabase voi laukaista onAuthStateChangen useasti samalle käyttäjälle
+  // (esim. token-päivitys) - ladataan data vain kerran per kirjautuminen,
+  // ettei oletusohjelma tupla-asetu.
+  if (loadedForUserId !== user.id) {
+    loadedForUserId = user.id;
     loadEverything();
+  }
+}
+
+function showLogin() {
+  loadedForUserId = null;
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('loginCard').style.display = 'flex';
+  document.getElementById('resetPasswordCard').style.display = 'none';
+}
+
+function showResetPassword() {
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('resetPasswordCard').style.display = 'flex';
+}
+
+sb.auth.onAuthStateChange((event, session) => {
+  currentUser = session?.user ?? null;
+  if (event === 'PASSWORD_RECOVERY') {
+    showResetPassword();
+  } else if (currentUser) {
+    showApp(currentUser);
   } else {
-    document.getElementById('appScreen').style.display = 'none';
-    document.getElementById('authScreen').style.display = 'flex';
+    showLogin();
   }
 });
 
