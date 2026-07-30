@@ -8,7 +8,8 @@
   --border: #e5e7eb;
   --danger: #dc2626;
   --success: #16a34a;
-  --radius: 10px;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 6px rgba(16, 24, 40, 0.05);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,6 +21,7 @@
     --accent: #3b82f6;
     --accent-hover: #60a5fa;
     --border: #2c2f36;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 14px rgba(0, 0, 0, 0.25);
   }
 }
 
@@ -30,6 +32,7 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
 }
 
 .app {
@@ -40,18 +43,23 @@ body {
 
 header h1 {
   font-size: 1.5rem;
+  letter-spacing: -0.02em;
   margin: 8px 0 16px;
 }
 
 .tabs {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   margin-bottom: 20px;
   border-bottom: 1px solid var(--border);
 }
 
 .tab {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 10px 12px;
   background: none;
   border: none;
@@ -60,27 +68,39 @@ header h1 {
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
+
+.tab:hover { color: var(--text); }
 
 .tab.active {
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
 
+.tab-icon { font-size: 1rem; margin-right: 2px; }
+
 .tab-panel { display: none; }
-.tab-panel.active { display: block; }
+.tab-panel.active { display: block; animation: fade-in 0.15s ease; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .card {
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 18px;
   margin-bottom: 16px;
+  box-shadow: var(--shadow);
 }
 
 .card h2 {
   margin: 0 0 12px;
   font-size: 1.05rem;
+  letter-spacing: -0.01em;
 }
 
 .day-selector {
@@ -98,7 +118,11 @@ header h1 {
   color: var(--text);
   font-size: 0.85rem;
   cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
+
+.day-chip:hover { border-color: var(--accent); }
+.day-chip:active { transform: scale(0.96); }
 
 .day-chip.active {
   background: var(--accent);
@@ -132,6 +156,13 @@ input, select {
   background: var(--bg);
   color: var(--text);
   font-size: 0.9rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .btn {
@@ -143,15 +174,19 @@ input, select {
   font-weight: 600;
   cursor: pointer;
   font-size: 0.9rem;
+  transition: background 0.15s ease, transform 0.1s ease;
 }
 
 .btn:hover { background: var(--accent-hover); }
+.btn:active { transform: scale(0.97); }
 
 .btn.secondary {
   background: transparent;
   color: var(--accent);
   border: 1px solid var(--accent);
 }
+
+.btn.secondary:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 
 .btn.danger {
   background: transparent;
@@ -160,6 +195,8 @@ input, select {
   padding: 4px 10px;
   font-size: 0.8rem;
 }
+
+.btn.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
 
 .exercise-row {
   display: flex;
@@ -202,9 +239,12 @@ input, select {
 
 .history-item {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 10px 12px;
+  transition: border-color 0.15s ease;
 }
+
+.history-item:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 
 .history-item .row {
   display: flex;
@@ -326,6 +366,53 @@ canvas#weightChart {
 
 .auth-message.error { color: var(--danger); }
 .auth-message.success { color: var(--success); }
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.food-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 0.85rem;
+  transition: border-color 0.15s ease;
+}
+
+.food-chip:hover { border-color: var(--accent); }
+
+.food-chip button.add {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.food-chip button.remove {
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.food-chip .kcal {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
 
 .link-btn {
   background: none;
