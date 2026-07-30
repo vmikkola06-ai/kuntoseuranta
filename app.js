@@ -327,7 +327,7 @@ function renderLogExercises() {
     row.dataset.exerciseName = ex.name;
     row.innerHTML = `
       <div class="name">${escapeHtml(ex.name)} <span class="target">(tavoite ${ex.sets} x ${ex.reps})</span></div>
-      <div class="form-row">
+      <div class="form-row compact-row">
         <label>Paino (kg)<input type="number" step="0.5" min="0" data-field="weight"></label>
         <label>Toistot<input type="number" min="0" data-field="reps"></label>
         <label>Sarjat<input type="number" min="0" data-field="sets" value="${ex.sets}"></label>
@@ -707,7 +707,7 @@ function renderWeightChart() {
   const x = (i) => padding + (i / (sorted.length - 1)) * (w - padding * 2);
   const y = (val) => h - padding - ((val - min) / range) * (h - padding * 2);
 
-  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--accent') || '#2563eb';
+  ctx.strokeStyle = getComputedStyle(document.getElementById('weight')).getPropertyValue('--accent') || '#0d9488';
   ctx.lineWidth = 2;
   ctx.beginPath();
   sorted.forEach((s, i) => {
