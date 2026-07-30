@@ -8,16 +8,38 @@
 </head>
 <body>
 <div class="app">
-  <header>
-    <h1>Kuntoseuranta</h1>
-    <nav class="tabs" id="tabs">
-      <button class="tab active" data-tab="workout">Treeni</button>
-      <button class="tab" data-tab="diet">Ruokavalio</button>
-      <button class="tab" data-tab="weight">Paino</button>
-    </nav>
-  </header>
 
-  <main>
+  <!-- KIRJAUTUMINEN -->
+  <section id="authScreen" class="auth-screen">
+    <div class="card auth-card">
+      <h1>Kuntoseuranta</h1>
+      <p class="text-muted">Kirjaudu sisään nähdäksesi omat tietosi.</p>
+      <label>Sähköposti<input type="email" id="authEmail" autocomplete="email"></label>
+      <label>Salasana<input type="password" id="authPassword" autocomplete="current-password"></label>
+      <div class="auth-actions">
+        <button class="btn" id="signInBtn">Kirjaudu sisään</button>
+        <button class="btn secondary" id="signUpBtn">Luo tili</button>
+      </div>
+      <div id="authMessage" class="auth-message"></div>
+    </div>
+  </section>
+
+  <!-- SOVELLUS -->
+  <div id="appScreen" style="display:none;">
+    <header>
+      <h1>Kuntoseuranta</h1>
+      <div class="account-bar">
+        <span id="currentUserEmail" class="text-muted"></span>
+        <button class="btn secondary" id="signOutBtn">Kirjaudu ulos</button>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="workout">Treeni</button>
+        <button class="tab" data-tab="diet">Ruokavalio</button>
+        <button class="tab" data-tab="weight">Paino</button>
+      </nav>
+    </header>
+
+    <main>
     <!-- TREENI -->
     <section id="workout" class="tab-panel active">
       <div class="card">
@@ -107,8 +129,10 @@
         <div id="weightHistory" class="history-list"></div>
       </div>
     </section>
-  </main>
+    </main>
+  </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
