@@ -327,6 +327,17 @@ canvas#weightChart {
 .auth-message.error { color: var(--danger); }
 .auth-message.success { color: var(--success); }
 
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+}
+
 .text-muted { color: var(--text-muted); font-size: 0.85rem; }
 
 .account-bar {
