@@ -44,9 +44,9 @@
         <button class="btn secondary" id="signOutBtn">Kirjaudu ulos</button>
       </div>
       <nav class="tabs" id="tabs">
-        <button class="tab active" data-tab="workout">Treeni</button>
-        <button class="tab" data-tab="diet">Ruokavalio</button>
-        <button class="tab" data-tab="weight">Paino</button>
+        <button class="tab active" data-tab="workout"><span class="tab-icon">🏋️</span>Treeni</button>
+        <button class="tab" data-tab="diet"><span class="tab-icon">🍽️</span>Ruokavalio</button>
+        <button class="tab" data-tab="weight"><span class="tab-icon">⚖️</span>Paino</button>
       </nav>
     </header>
 
@@ -100,6 +100,12 @@
       </div>
 
       <div class="card">
+        <h2>Omat ruoat</h2>
+        <p class="text-muted">Klikkaa lisätäksesi suoraan tämän päivän päiväkirjaan.</p>
+        <div id="savedFoodsList" class="chip-list"></div>
+      </div>
+
+      <div class="card">
         <h2>Ruokapäiväkirja</h2>
         <label>Päivämäärä
           <input type="date" id="diaryDate">
@@ -110,7 +116,8 @@
           <input type="number" id="foodProtein" placeholder="proteiini g" min="0">
           <input type="number" id="foodCarbs" placeholder="hiilih. g" min="0">
           <input type="number" id="foodFat" placeholder="rasva g" min="0">
-          <button class="btn" id="addFoodBtn">Lisää</button>
+          <button class="btn" id="addFoodBtn">Lisää päivään</button>
+          <button class="btn secondary" id="saveFoodBtn">☆ Tallenna omiin</button>
         </div>
         <div id="foodDiaryList" class="history-list"></div>
         <div id="macroProgress" class="macro-progress"></div>

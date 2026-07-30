@@ -27,16 +27,37 @@ const MEAL_SLOTS = [
   { key: 'valipala', label: 'Välipala' },
 ];
 
+const YLAKROPPA = [
+  { name: 'Vinopenkki', sets: 2, reps: '6-8' },
+  { name: 'Ylätalja', sets: 2, reps: '8-10' },
+  { name: 'Peck Deck', sets: 2, reps: '8-10' },
+  { name: 'Alasoutu / T-soutu vuorotellen', sets: 2, reps: '8-10' },
+  { name: 'Ojentajapunnerrus taljassa', sets: 1, reps: '8-12' },
+  { name: 'Vipunostot taljassa', sets: 3, reps: '10-14' },
+  { name: 'Hauislaite', sets: 1, reps: '10-12' },
+  { name: 'Vatsat', sets: 2, reps: '15-20' },
+];
+
+const ALAKROPPA_KADET = [
+  { name: 'Hauislaite', sets: 2, reps: '8-12' },
+  { name: 'Ojentajapunnerrus', sets: 2, reps: '8-12' },
+  { name: 'Jalan koukistus', sets: 2, reps: '8-12' },
+  { name: 'Pendulum Squat', sets: 2, reps: '6-10' },
+  { name: 'Romanian Deadlift (RDL)', sets: 2, reps: '6-10' },
+  { name: 'Jalan ojennus', sets: 2, reps: '6-10' },
+  { name: 'Jalan loitonnus', sets: 2, reps: '8-12' },
+  { name: 'Pohkeet', sets: 2, reps: '15-20' },
+];
+
+function dayProgram(day, exercises) {
+  return exercises.map((ex, i) => ({ day, ...ex, position: i }));
+}
+
 const DEFAULT_PROGRAM = [
-  { day: 'ma', name: 'Penkkipunnerrus', sets: 4, reps: 8, position: 0 },
-  { day: 'ma', name: 'Pystypunnerrus', sets: 3, reps: 10, position: 1 },
-  { day: 'ma', name: 'Dippi', sets: 3, reps: 10, position: 2 },
-  { day: 'ke', name: 'Leuanveto', sets: 4, reps: 8, position: 0 },
-  { day: 'ke', name: 'Soutu taljassa', sets: 3, reps: 10, position: 1 },
-  { day: 'ke', name: 'Hauiskääntö', sets: 3, reps: 12, position: 2 },
-  { day: 'pe', name: 'Kyykky', sets: 4, reps: 6, position: 0 },
-  { day: 'pe', name: 'Maastaveto', sets: 3, reps: 6, position: 1 },
-  { day: 'pe', name: 'Pohjenousu', sets: 3, reps: 15, position: 2 },
+  ...dayProgram('ma', YLAKROPPA),
+  ...dayProgram('ti', ALAKROPPA_KADET),
+  ...dayProgram('to', YLAKROPPA),
+  ...dayProgram('pe', ALAKROPPA_KADET),
 ];
 
 function todayISO() {
@@ -88,6 +109,7 @@ const state = {
   dietTargets: { kcal: 2200, protein: 150, carbs: 220, fat: 70 },
   mealPlan: emptyMealPlan(),
   foodLog: [],
+  savedFoods: [],
   weightLog: [],
 };
 
@@ -242,7 +264,7 @@ function renderProgramEditor() {
     row.innerHTML = `
       <input type="text" value="${escapeAttr(ex.name)}" data-field="name">
       <input type="number" value="${ex.sets}" min="1" data-field="sets" title="Sarjat">
-      <input type="number" value="${ex.reps}" min="1" data-field="reps" title="Toistot">
+      <input type="text" value="${escapeAttr(ex.reps)}" data-field="reps" title="Toistot (esim. 8 tai 6-8)">
       <button class="btn danger" data-action="remove">Poista</button>
     `;
     row.querySelector('[data-field="name"]').addEventListener('change', async (e) => {
@@ -257,7 +279,7 @@ function renderProgramEditor() {
       ex.sets = sets;
     });
     row.querySelector('[data-field="reps"]').addEventListener('change', async (e) => {
-      const reps = Number(e.target.value) || 1;
+      const reps = e.target.value.trim() || '10';
       await sb.from('program_exercises').update({ reps }).eq('id', ex.id);
       ex.reps = reps;
     });
@@ -275,7 +297,7 @@ document.getElementById('addExerciseBtn').addEventListener('click', async () => 
   const exercises = state.program[selectedProgramDay] || [];
   const position = exercises.length;
   const { data, error } = await sb.from('program_exercises')
-    .insert({ day: selectedProgramDay, name: 'Uusi liike', sets: 3, reps: 10, position })
+    .insert({ day: selectedProgramDay, name: 'Uusi liike', sets: 3, reps: '10', position })
     .select().single();
   if (error) { console.error(error); return; }
   if (!state.program[selectedProgramDay]) state.program[selectedProgramDay] = [];
@@ -307,7 +329,7 @@ function renderLogExercises() {
       <div class="name">${escapeHtml(ex.name)} <span class="target">(tavoite ${ex.sets} x ${ex.reps})</span></div>
       <div class="form-row">
         <label>Paino (kg)<input type="number" step="0.5" min="0" data-field="weight"></label>
-        <label>Toistot<input type="number" min="0" data-field="reps" value="${ex.reps}"></label>
+        <label>Toistot<input type="number" min="0" data-field="reps"></label>
         <label>Sarjat<input type="number" min="0" data-field="sets" value="${ex.sets}"></label>
       </div>
     `;
@@ -478,10 +500,64 @@ document.getElementById('addFoodBtn').addEventListener('click', async () => {
   renderFoodDiary();
 });
 
+document.getElementById('saveFoodBtn').addEventListener('click', async () => {
+  const name = document.getElementById('foodName').value.trim();
+  if (!name) return;
+  const entry = {
+    name,
+    kcal: Number(document.getElementById('foodKcal').value) || 0,
+    protein: Number(document.getElementById('foodProtein').value) || 0,
+    carbs: Number(document.getElementById('foodCarbs').value) || 0,
+    fat: Number(document.getElementById('foodFat').value) || 0,
+  };
+  const { error } = await sb.from('saved_foods').insert(entry);
+  if (error) { console.error(error); return; }
+  await loadSavedFoods();
+  renderSavedFoods();
+});
+
 document.getElementById('diaryDate').addEventListener('change', async () => {
   await loadFoodDiary();
   renderFoodDiary();
 });
+
+async function loadSavedFoods() {
+  const { data, error } = await sb.from('saved_foods').select('*').order('created_at', { ascending: true });
+  if (error) { console.error(error); return; }
+  state.savedFoods = data;
+}
+
+function renderSavedFoods() {
+  const el = document.getElementById('savedFoodsList');
+  el.innerHTML = '';
+  if (state.savedFoods.length === 0) {
+    el.innerHTML = '<div class="empty-state">Ei vielä tallennettuja ruokia. Täytä lomake alla ja paina "☆ Tallenna omiin".</div>';
+    return;
+  }
+  state.savedFoods.forEach(f => {
+    const chip = document.createElement('div');
+    chip.className = 'food-chip';
+    chip.innerHTML = `
+      <button class="add" title="Lisää päivään">+</button>
+      <span>${escapeHtml(f.name)} <span class="kcal">${f.kcal} kcal</span></span>
+      <button class="remove" title="Poista omista ruoista">×</button>
+    `;
+    chip.querySelector('.add').addEventListener('click', async () => {
+      const date = document.getElementById('diaryDate').value || todayISO();
+      await sb.from('food_log').insert({
+        log_date: date, name: f.name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat,
+      });
+      await loadFoodDiary();
+      renderFoodDiary();
+    });
+    chip.querySelector('.remove').addEventListener('click', async () => {
+      await sb.from('saved_foods').delete().eq('id', f.id);
+      state.savedFoods = state.savedFoods.filter(x => x.id !== f.id);
+      renderSavedFoods();
+    });
+    el.appendChild(chip);
+  });
+}
 
 async function loadFoodDiary() {
   const date = document.getElementById('diaryDate').value || todayISO();
@@ -679,6 +755,8 @@ async function loadEverything() {
   await loadMealPlan();
   renderMealDayTabs();
   renderMealPlanEditor();
+  await loadSavedFoods();
+  renderSavedFoods();
   await loadFoodDiary();
   renderFoodDiary();
 
